@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grounded MUIE Viewer</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7; --panel: #fff; --ink: #1c2128; --mute: #667080; --line: #dde1e7; --soft: #eef0f4;
+  --acc: #2457c5; --acc-soft: #e4ecfc; --ok: #15803d; --ok-soft: #e2f5e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --panel: #1c2026; --ink: #e5e8ed; --mute: #97a1b0; --line: #313740; --soft: #262b33;
+    --acc: #8ab0ff; --acc-soft: #24334f; --ok: #6fd392; --ok-soft: #1b3626;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: grid; grid-template: 48px minmax(0, 1fr) / 292px 268px minmax(0, 1fr); background: var(--bg); color: var(--ink); font: 14px/1.55 -apple-system, "Helvetica Neue", sans-serif; }
+body.overview { grid-template-columns: 292px 0 minmax(0, 1fr); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+button:hover:not(:disabled) { border-color: var(--acc); }
+button:disabled { opacity: .4; cursor: default; }
+button[aria-pressed=true] { background: var(--acc-soft); border-color: var(--acc); color: var(--acc); }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+header h1 { font-size: 15px; margin: 0 8px 0 0; }
+header .sp { flex: 1; }
+#count, .num { font-variant-numeric: tabular-nums; }
+#pos { width: 74px; text-align: right; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+
+#side { overflow-y: auto; padding: 12px 14px 40px; border-right: 1px solid var(--line); background: var(--panel); }
+#q { width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+#side h2, .card h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.facet { margin-top: 16px; }
+.facet > h2 { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.facet .clr { border: 0; background: none; padding: 0; color: var(--acc); font-size: 12px; font-weight: 400; }
+.opt { display: flex; gap: 8px; width: 100%; border: 0; background: none; padding: 2px 6px; border-radius: 5px; text-align: left; }
+.opt:hover { background: var(--soft); }
+.opt span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt .num { color: var(--mute); font-size: 12px; line-height: 21px; }
+.opt[aria-pressed=true] .num { color: inherit; }
+.long { max-height: 190px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 3px; }
+.ff { width: 100%; padding: 3px 8px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 13px; }
+.mx { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.mx th { font-weight: 500; padding: 0; }
+.mx th button { width: 100%; border: 0; background: none; padding: 2px 0; color: var(--mute); }
+.mx tbody th button { text-align: left; }
+.mx td { padding: 0; }
+.mx td button { width: 100%; padding: 2px 0; font-variant-numeric: tabular-nums; font-size: 12px; }
+
+#list { overflow-y: auto; border-right: 1px solid var(--line); position: relative; }
+#rows { position: relative; }
+.row { position: absolute; left: 0; right: 0; height: 66px; padding: 7px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; overflow: hidden; }
+.row:hover { background: var(--soft); }
+.row[aria-current=true] { background: var(--acc-soft); }
+.row b { font-weight: 600; font-size: 12.5px; }
+.row small { color: var(--mute); }
+.row p { margin: 1px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--mute); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+main { overflow-y: auto; padding: 16px 20px 60px; grid-column: 3; }
+#item { max-width: 1180px; margin: 0 auto; }
+.top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.top .id { font: 12px ui-monospace, Menlo, monospace; color: var(--mute); user-select: all; margin-left: auto; overflow-wrap: anywhere; }
+.tag { background: var(--soft); border-radius: 5px; padding: 1px 8px; font-size: 12.5px; }
+.tag.k { background: var(--acc-soft); color: var(--acc); font-weight: 600; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1280px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.cols > div { display: grid; gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card > h2 { margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+.card > h2 .r { margin-left: auto; display: flex; gap: 6px; font-weight: 400; }
+.card > h2 button { font-size: 12px; padding: 1px 8px; }
+.mute { color: var(--mute); font-size: 12.5px; }
+.stage { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; overflow: hidden; border-radius: 6px; background: #000; }
+.stage img { image-orientation: none; max-width: 100%; max-height: 62vh; display: block; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .12s; }
+.lab { z-index: 1; position: absolute; font-size: 11.5px; line-height: 17px; padding: 0 5px; border-radius: 3px; color: #fff; background: var(--c); white-space: nowrap; cursor: default; }
+.qbox { position: absolute; border: 2px dashed #fff; outline: 1px solid #000; pointer-events: none; }
+.nomask .m, .nobox .qbox { display: none; }
+.strip { display: flex; gap: 5px; overflow-x: auto; margin-top: 8px; padding: 2px; }
+.strip button { flex: 0 0 auto; padding: 2px; line-height: 0; }
+.strip button[aria-pressed=true] { outline: 2px solid var(--acc); }
+.strip img { image-orientation: none; height: 50px; aspect-ratio: var(--ar); display: block; border-radius: 3px; }
+.strip .d { display: flex; gap: 2px; height: 7px; margin-top: 3px; justify-content: center; }
+.strip i, .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
+.strip span { font-size: 10.5px; line-height: 13px; display: block; text-align: center; color: var(--mute); }
+.dot { width: 10px; height: 10px; }
+.txt { font-size: 16px; line-height: 2; overflow-wrap: anywhere; }
+.sp-e { border-radius: 4px; padding: 2px 3px; background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 -2px var(--c); }
+.sp-t { border-bottom: 2px dotted currentColor; font-weight: 650; }
+.wave { position: relative; height: 56px; background: var(--soft); border-radius: 6px 6px 0 0; cursor: pointer; }
+.wave canvas { width: 100%; height: 100%; display: block; }
+.lanes { position: relative; background: var(--soft); border-radius: 0 0 6px 6px; overflow: hidden; }
+.seg { position: absolute; height: 20px; min-width: 4px; border: 0; border-radius: 3px; padding: 0 4px; font-size: 11.5px; line-height: 20px; text-align: left; overflow: hidden; white-space: nowrap; background: var(--c); color: #fff; }
+.seg.t { background: var(--panel); color: var(--ink); border: 1px dashed var(--mute); line-height: 18px; }
+.head { position: absolute; top: 0; bottom: 0; width: 2px; background: #e5484d; pointer-events: none; left: 0; z-index: 2; }
+audio { width: 100%; height: 36px; margin-top: 8px; }
+.q { font-size: 15.5px; font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
+.ans { display: flex; gap: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; margin-top: 5px; }
+.showans .ans.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.ansline { display: none; } .showans .ansline { display: block; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.t th { text-align: left; color: var(--mute); font-weight: 500; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.t td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: break-word; }
+.t tr:last-child td { border-bottom: 0; }
+.e { display: inline-flex; align-items: center; gap: 5px; cursor: default; border-radius: 4px; }
+.on { box-shadow: 0 0 0 2px var(--c, var(--acc)); }
+.trip { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.trip:last-child, .ev:last-child { border-bottom: 0; }
+.trip .p { color: var(--acc); font-weight: 600; }
+.ev { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ev dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 5px 0 0; font-size: 13px; }
+.ev dt { color: var(--mute); } .ev dd { margin: 0; }
+pre { font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; background: var(--soft); border-radius: 6px; padding: 8px 10px; max-height: 420px; overflow: auto; }
+summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.kv { margin: 10px 0 4px; color: var(--mute); font-size: 12.5px; }
+.empty { padding: 60px 20px; text-align: center; color: var(--mute); }
+#over { max-width: 1180px; margin: 0 auto; }
+.grid { columns: 3 310px; column-gap: 14px; margin-top: 14px; }
+.grid .card { break-inside: avoid; margin-bottom: 14px; }
+.bar { display: grid; grid-template-columns: 42% 1fr 54px; gap: 8px; align-items: center; width: 100%; border: 0; background: none; padding: 2px 4px; text-align: left; font-size: 13px; }
+.bar:hover { background: var(--soft); }
+.bar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar div { height: 9px; border-radius: 0 4px 4px 0; background: var(--acc); min-width: 2px; }
+.bar .num { text-align: right; color: var(--mute); }
+.bars { max-height: 330px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grounded MUIE Viewer</h1>
+  <button id="vItem" aria-pressed="true">Browse</button>
+  <button id="vOver" aria-pressed="false">Overview</button>
+  <span class="sp"></span>
+  <button id="rand" title="Shortcut: R">Random</button>
+  <button id="prev" title="Shortcut: ←">Previous</button>
+  <input id="pos" inputmode="numeric" aria-label="Go to position"><span id="count"></span>
+  <button id="next" title="Shortcut: →">Next</button>
+</header>
+<nav id="side">
+  <input id="q" type="search" placeholder="Search text, entity, question or ID" aria-label="Search">
+  <div id="facets"></div>
+</nav>
+<div id="list"><div id="rows"></div></div>
+<main id="main"><div id="item"></div><div id="over" hidden></div></main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const get = async u => { const r = await fetch(u), j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
+const COL = ['#d6336c', '#1c7ed6', '#2b8a3e', '#c2570c', '#7048e8', '#0b7f8c', '#a5681b', '#b02fc0', '#4c6b1f', '#5468a8', '#c92a2a', '#087f5b'];
+const col = i => COL[i % COL.length];
+const CELLS = ['T+I', 'T+V', 'T+A', 'I', 'V', 'A', 'I+A', 'V+A', 'T+I+A'], TASKS = ['NER', 'RE', 'EE'];
+const MOD = { T: 'Text', I: 'Image', A: 'Audio', V: 'Video' }, EV = { text: 'Text', image: 'Image', audio: 'Audio', video: 'Video' };
+const F = [
+  ['split', 'Split', { test: 'Test', train: 'Train' }],
+  ['cell', 'Modality × task'],
+  ['align', 'Cross-modal alignment', { single: 'Single modality', shared: 'Modality-shared', specific: 'Modality-specific' }],
+  ['src', 'Source dataset'],
+  ['ent', 'Entity type'], ['rel', 'Relation type'], ['evt', 'Event type'],
+  ['ref', 'Question refers to', EV],
+];
+const NAME = Object.fromEntries(F.map(f => [f[0], f[2] || {}]));
+const st = { f: {}, q: '', hits: [], pos: 0, cur: null, facets: {}, view: 'item', ans: true, mask: true, box: true };
+let d = null, seq = 0, timer = null;
+
+/* ---------- filters ---------- */
+const on = (k, v) => (st.f[k] || []).includes(v);
+function toggle(k, vals) {
+  const s = new Set(st.f[k] || []), all = vals.every(v => s.has(v));
+  vals.forEach(v => all ? s.delete(v) : s.add(v));
+  st.f[k] = [...s]; query();
+}
+function matrix(k = 'cell') {
+  const c = Object.fromEntries(st.facets.cell || []);
+  return `<table class="mx"><thead><tr><th></th>${TASKS.map(t => `<th><button data-col="${t}">${t}</button></th>`).join('')}</tr></thead><tbody>` +
+    CELLS.map(m => `<tr><th><button data-rowm="${m}">${m}</button></th>${TASKS.map(t => { const v = `${m}/${t}`; return `<td><button data-k="cell" data-v="${v}" aria-pressed="${on('cell', v)}" title="${v}">${c[v] || 0}</button></td>`; }).join('')}</tr>`).join('') + '</tbody></table>';
+}
+const ffText = {};
+function drawFacets() {
+  const scroll = {}; document.querySelectorAll('.long').forEach(e => scroll[e.dataset.l] = e.scrollTop);
+  $('#facets').innerHTML = F.map(([k, title]) => {
+    const sel = st.f[k] || [], clr = sel.length ? `<button class="clr" data-clear="${k}">Clear (${sel.length})</button>` : '';
+    let body;
+    if (k === 'cell') body = matrix();
+    else {
+      const rows = [...st.facets[k]]; sel.forEach(v => rows.some(r => r[0] === v) || rows.unshift([v, 0]));
+      const long = rows.length > 12 || ['ent', 'rel', 'evt'].includes(k);
+      const opts = rows.map(([v, n]) => `<button class="opt" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on(k, v)}" title="${esc(v)}"><span>${esc(NAME[k][v] || v)}</span><span class="num">${n.toLocaleString()}</span></button>`).join('');
+      body = long ? `<input class="ff" data-ff="${k}" value="${esc(ffText[k] || '')}" placeholder="Find in ${rows.length} types" aria-label="Find ${title}"><div class="long" data-l="${k}">${opts || '<span class="mute">None in this selection</span>'}</div>` : opts;
+    }
+    return `<section class="facet"><h2>${title}${clr}</h2>${body}</section>`;
+  }).join('');
+  document.querySelectorAll('.ff').forEach(applyFF);
+  document.querySelectorAll('.long').forEach(e => e.scrollTop = scroll[e.dataset.l] || 0);
+}
+function applyFF(inp) {
+  const w = inp.value.toLowerCase(); ffText[inp.dataset.ff] = inp.value;
+  document.querySelectorAll(`[data-l="${inp.dataset.ff}"] .opt`).forEach(o => o.hidden = !o.dataset.v.toLowerCase().includes(w));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k) toggle(b.dataset.k, [b.dataset.v]);
+  else if (b.dataset.col) toggle('cell', CELLS.map(m => `${m}/${b.dataset.col}`));
+  else if (b.dataset.rowm) toggle('cell', TASKS.map(t => `${b.dataset.rowm}/${t}`));
+  else if (b.dataset.clear) { st.f[b.dataset.clear] = []; query(); }
+});
+$('#side').addEventListener('input', e => {
+  if (e.target.id === 'q') { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); query(); }, 250); }
+  else if (e.target.dataset.ff) applyFF(e.target);
+});
+
+async function query(keep) {
+  const my = ++seq, r = await get(`/api/query?f=${encodeURIComponent(JSON.stringify(st.f))}&q=${encodeURIComponent(st.q)}`).catch(fail);
+  if (!r || my !== seq) return;
+  st.hits = r.hits; st.facets = r.facets; st.total = r.total;
+  const p = st.hits.indexOf(keep ?? st.cur);
+  drawFacets(); if (st.view === 'over') drawOver();
+  $('#list').scrollTop = 0; go(p < 0 ? 0 : p, true);
+}
+function fail(e) { $('#item').innerHTML = `<div class="empty">${esc(e.message === 'Failed to fetch' ? 'The local server is not responding. Run "python server.py" again.' : e.message)}</div>`; }
+
+/* ---------- list ---------- */
+const RH = 66, meta = new Map(); let listSeq = 0;
+async function drawList() {
+  const el = $('#list'), a = Math.max(0, Math.floor(el.scrollTop / RH) - 4), b = Math.min(st.hits.length, a + Math.ceil(el.clientHeight / RH) + 9);
+  const my = ++listSeq, ids = st.hits.slice(a, b), need = ids.filter(i => !meta.has(i));
+  if (need.length) { (await get('/api/rows?i=' + need).catch(() => [])).forEach(r => meta.set(r.i, r)); if (my !== listSeq) return; }
+  $('#rows').style.height = st.hits.length * RH + 'px';
+  $('#rows').innerHTML = ids.map((i, j) => { const r = meta.get(i); return r ? `<button class="row" data-p="${a + j}" style="top:${(a + j) * RH}px" aria-current="${a + j === st.pos}"><b>${r.cell}</b> <small>${esc(r.src)} · ${r.split}</small><p>${esc(r.pre)}</p></button>` : ''; }).join('');
+}
+$('#list').addEventListener('scroll', () => requestAnimationFrame(drawList));
+$('#rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) go(+r.dataset.p); });
+
+/* ---------- navigation ---------- */
+async function go(p, force) {
+  const n = st.hits.length; $('#count').textContent = `/ ${n.toLocaleString()}`;
+  if (!n) { st.pos = 0; st.cur = null; d = null; $('#pos').value = 0; stopPlay(); $('#item').innerHTML = '<div class="empty">No instances match. Try removing a filter.</div>'; $('#prev').disabled = $('#next').disabled = true; drawList(); return; }
+  st.pos = Math.min(n - 1, Math.max(0, p)); $('#pos').value = st.pos + 1;
+  $('#prev').disabled = st.pos === 0; $('#next').disabled = st.pos === n - 1;
+  const el = $('#list'), y = st.pos * RH;
+  if (y < el.scrollTop || y + RH > el.scrollTop + el.clientHeight) { $('#rows').style.height = n * RH + 'px'; el.scrollTop = y - el.clientHeight / 2 + RH / 2; }
+  drawList();
+  const i = st.hits[st.pos]; if (i === st.cur && d) return;
+  st.cur = i; const r = await get('/api/item?i=' + i).catch(fail);
+  if (r && st.cur === i) { d = r; history.replaceState(null, '', '#' + encodeURIComponent(d.id)); if (st.view === 'item') $('#main').scrollTop = 0; drawItem(); }
+}
+$('#prev').onclick = () => go(st.pos - 1); $('#next').onclick = () => go(st.pos + 1);
+$('#rand').onclick = () => { setView('item'); go(Math.floor(Math.random() * st.hits.length)); };
+$('#pos').onchange = e => go((parseInt(e.target.value) || 1) - 1);
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, audio') || e.metaKey || e.ctrlKey || e.altKey || st.view !== 'item') return;
+  if (e.key === 'ArrowRight') $('#next').click(); else if (e.key === 'ArrowLeft') $('#prev').click(); else if (e.key.toLowerCase() === 'r') $('#rand').click(); else return;
+  e.preventDefault();
+});
+function setView(v) {
+  st.view = v; document.body.classList.toggle('overview', v === 'over'); $('#item').hidden = v !== 'item'; $('#over').hidden = v !== 'over'; $('#list').hidden = v === 'over';
+  $('#vItem').setAttribute('aria-pressed', v === 'item'); $('#vOver').setAttribute('aria-pressed', v === 'over');
+  if (v === 'over') { stopPlay(); document.querySelector('audio')?.pause(); drawOver(); } else drawList();
+}
+$('#vItem').onclick = () => setView('item'); $('#vOver').onclick = () => setView('over');
+
+/* ---------- overview ---------- */
+function drawOver() {
+  $('#over').innerHTML = `<p style="margin:0"><b class="num">${st.hits.length.toLocaleString()}</b> of ${st.total.toLocaleString()} instances selected. <span class="mute">Counts are instances containing each label. Click any row to filter.</span></p>
+  <div class="grid"><section class="card"><h2>Modality × task</h2>${matrix()}</section>` + F.filter(f => f[0] !== 'cell').map(([k, t]) => {
+    const r = st.facets[k], m = Math.max(1, ...r.map(x => x[1]));
+    return `<section class="card"><h2>${t}<span class="mute r">${r.length} types</span></h2><div class="bars">${r.map(([v, n]) => `<button class="bar" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on(k, v)}" title="${esc(v)}"><span>${esc(NAME[k][v] || v)}</span><div style="width:${n / m * 100}%"></div><span class="num">${n.toLocaleString()}</span></button>`).join('') || '<span class="mute">None in this selection</span>'}</div></section>`;
+  }).join('') + '</div>';
+}
+
+/* ---------- masks ---------- */
+function rle({ size: [h, w], counts: s }) {
+  const c = []; let p = 0;
+  while (p < s.length) {
+    let x = 0, k = 0, more = 1;
+    while (more) { const v = s.charCodeAt(p++) - 48; x |= (v & 31) << 5 * k; more = v & 32; k++; if (!more && (v & 16)) x |= -1 << 5 * k; }
+    if (c.length > 2) x += c[c.length - 2]; c.push(x);
+  }
+  const m = new Uint8Array(w * h); let q = 0;
+  c.forEach((n, i) => { if (i & 1) m.fill(1, q, q + n); q += n; });
+  return { m, w, h };
+}
+function paint(r, color) {
+  const { m, w, h } = rle(r), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), im = g.createImageData(w, h), D = im.data, n = parseInt(color.slice(1), 16), t = Math.max(1, Math.round(Math.max(w, h) / 420));
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
+    const i = x * h + y; if (!m[i]) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    const edge = x < t || y < t || x >= w - t || y >= h - t || !m[i - t] || !m[i + t] || !m[i - t * h] || !m[i + t * h], o = (y * w + x) * 4;
+    D[o] = n >> 16; D[o + 1] = n >> 8 & 255; D[o + 2] = n & 255; D[o + 3] = edge ? 255 : 105;
+  }
+  g.putImageData(im, 0, 0);
+  return { cv, box: x1 < 0 ? null : [x0 / w, y0 / h, x1 / w, y1 / h] };
+}
+function overlay(stage, list) {
+  stage.querySelectorAll('.m, .qbox').forEach(e => e.remove());
+  const used = [];
+  list.forEach(([e, r]) => {
+    const { cv, box } = paint(r, col(e.id)); cv.className = 'm'; cv.dataset.e = e.id; stage.append(cv); if (!box) return;
+    const l = document.createElement('span'); l.className = 'lab m'; l.dataset.e = e.id; l.style.setProperty('--c', col(e.id)); l.textContent = e.name;
+    let y = Math.min(box[1], .95); const x = Math.min(box[0], .85); while (used.some(u => Math.abs(u[1] - y) < .045 && Math.abs(u[0] - x) < .2) && y < .93) y += .047;
+    used.push([x, y]); l.style.left = x * 100 + '%'; l.style.top = y * 100 + '%'; stage.append(l);
+  });
+}
+function qbox(stage) {
+  const b = d.qa.question.match(/at \[(\d+), (\d+), (\d+), (\d+)\]/); if (!b) return;
+  const [x, y, X, Y] = b.slice(1).map(v => v / 10), e = document.createElement('div'); e.className = 'qbox';
+  Object.assign(e.style, { left: x + '%', top: y + '%', width: X - x + '%', height: Y - y + '%' }); stage.append(e);
+}
+
+/* ---------- item ---------- */
+const E = i => d.entities.find(e => e.id === i);
+const chip = i => { const e = E(i); return e ? `<span class="e" data-e="${i}" style="--c:${col(i)}"><i class="dot"></i>${esc(e.name)}</span>` : esc(i); };
+const sec = v => (+v).toFixed(2);
+function spans(text, marks) {
+  // Offsets count Unicode code points, so emoji must not be split into UTF-16 units.
+  const ch = Array.from(text), cuts = [...new Set([0, ch.length, ...marks.flatMap(m => m.at)])].sort((a, b) => a - b);
+  let out = '';
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [a, b] = [cuts[i], cuts[i + 1]], s = esc(ch.slice(a, b).join('')), hit = marks.filter(m => m.at[0] <= a && m.at[1] >= b).sort((x, y) => (x.at[1] - x.at[0]) - (y.at[1] - y.at[0]));
+    const en = hit.find(m => m.e != null), tr = hit.find(m => m.e == null);
+    let x = s; if (tr) x = `<span class="sp-t" title="Trigger: ${esc(tr.t)}">${x}</span>`;
+    if (en) x = `<span class="sp-e" data-e="${en.e}" style="--c:${col(en.e)}" title="${esc(E(en.e).name)} · ${esc(E(en.e).type)}">${x}</span>`;
+    out += x;
+  }
+  return out;
+}
+const tb = (k, t) => `<button data-t="${k}" aria-pressed="${st[k]}">${t}</button>`;
+function media() {
+  let h = '';
+  if (d.text != null) h += `<section class="card"><h2>Text</h2><div class="txt">${spans(d.text, [...d.entities.filter(e => e.text_span).map(e => ({ at: e.text_span, e: e.id })), ...d.events.filter(v => v.trigger.text_span).map(v => ({ at: v.trigger.text_span, t: v.type }))])}</div></section>`;
+  if (d.image) h += `<section class="card"><h2>Image<span class="r">${tb('mask', 'Masks')}${d.qa.ref_modality === 'image' ? tb('box', 'Question region') : ''}</span></h2><div class="stage" id="img"><img src="/media/${encodeURI(d.image.path)}" alt="Instance image"></div></section>`;
+  if (d.video) {
+    const n = d.video.frames, src = i => `/media/${encodeURI(d.video.path)}/${String(i).padStart(2, '0')}.jpg`;
+    h += `<section class="card"><h2>Video (${n} frames)<span class="mute" id="fno"></span><span class="r"><button id="play">Play</button>${tb('mask', 'Masks')}${d.qa.ref_modality === 'video' ? tb('box', 'Question region') : ''}</span></h2><div class="stage" id="vid"><img alt="Current frame"></div>
+    <div class="strip" style="--ar:${d.video.width}/${d.video.height}">${Array.from({ length: n }, (_, i) => `<button data-fr="${i}"><img src="${src(i)}" alt="Frame ${i}"><div class="d">${d.entities.filter(e => e.video_masks[i]).map(e => `<i style="--c:${col(e.id)}"></i>`).join('')}</div><span>${i} · ${sec(d.video.times[i])}s</span></button>`).join('')}</div></section>`;
+  }
+  if (d.audio) {
+    const T = d.audio.dur, segs = [];
+    d.entities.forEach(e => e.audio_segments.forEach(s => segs.push({ s, e: e.id, n: e.name })));
+    d.events.forEach(v => v.trigger.audio_segment && segs.push({ s: v.trigger.audio_segment, n: v.trigger.text, t: v.type }));
+    const lanes = []; segs.sort((a, b) => a.s[0] - b.s[0]).forEach(g => { let l = lanes.findIndex(x => x <= g.s[0]); if (l < 0) l = lanes.length; lanes[l] = g.s[1]; g.l = l; });
+    const tr = d.audio.transcript || '', low = Array.from(tr).map(c => c.toLowerCase().length === 1 || c.length === 2 ? c.toLowerCase() : c), L = low.join('');
+    const marks = d.entities.filter(e => e.audio_segments.length).flatMap(e => { const w = e.name.toLowerCase(), ps = []; for (let p = L.indexOf(w); p >= 0; p = L.indexOf(w, p + 1)) ps.push(p); if (!ps.length) return [];
+      return e.audio_segments.map(g => { const at = g[0] / T * L.length, p = ps.reduce((x, y) => Math.abs(y - at) < Math.abs(x - at) ? y : x), a = Array.from(L.slice(0, p)).length; return { at: [a, a + Array.from(w).length], e: e.id }; }); });
+    h += `<section class="card"><h2>Audio<span class="mute">${sec(T)} s · synthetic speech</span></h2><div style="position:relative" id="aud"><div class="head"></div><div class="wave"><canvas></canvas></div><div class="lanes" style="height:${lanes.length * 24 + 4}px">${segs.map(g => `<button class="seg${g.t ? ' t' : ''}" data-s="${g.s[0]}" data-z="${g.s[1]}" ${g.t ? '' : `data-e="${g.e}"`} style="${g.t ? '' : `--c:${col(g.e)};`}left:${g.s[0] / T * 100}%;width:${(g.s[1] - g.s[0]) / T * 100}%;top:${g.l * 24 + 2}px" title="${g.t ? 'Trigger ' : ''}${esc(g.n)}: ${sec(g.s[0])}–${sec(g.s[1])} s, click to play">${esc(g.n)}</button>`).join('')}</div></div>
+    <audio controls preload="auto" src="/media/${encodeURI(d.audio.path)}"></audio><div class="mute" style="margin-top:8px">Transcript, for reference only: not a model input. Highlights are approximate; the segments above are the annotation.</div><div class="txt" style="font-size:15px">${spans(tr, marks)}</div></section>`;
+  }
+  return h;
+}
+function labels() {
+  const row = e => {
+    const g = []; if (e.text_span) g.push(`Text ${e.text_span.join('–')}`); if (e.image_masks.length) g.push(`Image: ${e.image_masks.length} mask${e.image_masks.length > 1 ? 's' : ''}`);
+    const v = Object.keys(e.video_masks); if (v.length) g.push(`Video frames ${v.join(', ')}`); if (e.audio_segments.length) g.push('Audio ' + e.audio_segments.map(s => `${sec(s[0])}–${sec(s[1])}s`).join(', '));
+    return `<tr data-e="${e.id}" style="--c:${col(e.id)}"><td><span class="e"><i class="dot"></i>${esc(e.name)}</span></td><td>${esc(e.type)}</td><td>${g.join('<br>') || '<span class="mute">Not grounded in the input</span>'}</td></tr>`;
+  };
+  let h = '';
+  if (d.relations.length) h += `<section class="card"><h2>Relations (${d.relations.length})</h2>${d.relations.map(r => `<div class="trip">${chip(r.head)}<span class="p">${esc(r.relation)}</span>${chip(r.tail)}${r.frames ? `<span class="mute">frames ${r.frames.join(', ')}</span>` : ''}</div>`).join('')}</section>`;
+  if (d.events.length) h += `<section class="card"><h2>Events (${d.events.length})</h2>${d.events.map(v => `<div class="ev"><span class="tag k">${esc(v.type)}</span> trigger <b>${esc(v.trigger.text)}</b> <span class="mute">${v.time ? `video ${v.time.join('–')} s` : ''}</span><dl>${v.arguments.map(a => `<dt>${esc(a.role)}</dt><dd>${chip(a.entity)}</dd>`).join('')}</dl></div>`).join('')}</section>`;
+  return h + `<section class="card"><h2>Entities and grounding (${d.entities.length})</h2><table class="t"><thead><tr><th>Entity</th><th>Type</th><th>Grounding</th></tr></thead><tbody>${d.entities.map(row).join('')}</tbody></table></section>`;
+}
+let frame = 0, tick = 0;
+function drawItem() {
+  stopPlay(); cancelAnimationFrame(tick);
+  const q = d.qa;
+  $('#item').className = [st.ans && 'showans', !st.mask && 'nomask', !st.box && 'nobox'].filter(Boolean).join(' ');
+  $('#item').innerHTML = `<div class="top"><span class="tag k">${d.task}</span>${d.modalities.map(m => `<span class="tag k">${m} ${MOD[m]}</span>`).join('')}<span class="tag">${NAME.split[d.split]}</span><span class="tag">${NAME.align[d.alignment]}</span><span class="tag">${esc(d.source)}</span><span class="id">${esc(d.id)}</span></div>
+  <div class="cols"><div>${media()}</div><div>
+  <section class="card"><h2>Question<span class="r">${tb('ans', 'Show answer')}</span></h2><p class="q">${esc(q.question)}</p>${q.options.map((o, i) => { const L = 'ABCDEFGH'[i]; return `<div class="ans${L === q.answer ? ' ok' : ''}"><b>${L}</b><span>${esc(o)}</span></div>`; }).join('')}
+  <div class="ansline" style="margin-top:8px">Answer <b>${q.answer}</b>, about ${chip(q.target)}</div><div class="mute">Target located in: ${EV[q.ref_modality].toLowerCase()}</div></section>
+  ${labels()}
+  <section class="card"><details open><summary>Instruction and target output</summary><div class="kv">instruction</div><pre>${esc(d.instruction)}</pre><div class="kv">output</div><pre>${esc(d.output)}</pre></details></section>
+  </div></div>`;
+  if (d.image) { const s = $('#img'); overlay(s, d.entities.flatMap(e => e.image_masks.map(r => [e, r]))); if (q.ref_modality === 'image') qbox(s); }
+  if (d.video) { const f = q.question.match(/in frame (\d+)/); setFrame(f ? +f[1] : 0); $('#play').onclick = () => timer2 ? stopPlay() : startPlay(); }
+  if (d.audio) audioUI();
+}
+$('#item').addEventListener('click', e => {
+  const t = e.target.closest('[data-t]'), f = e.target.closest('[data-fr]');
+  if (t) { const k = t.dataset.t; st[k] = !st[k]; $('#item').classList.toggle({ ans: 'showans', mask: 'nomask', box: 'nobox' }[k], k === 'ans' ? st.ans : !st[k]); document.querySelectorAll(`[data-t=${k}]`).forEach(b => b.setAttribute('aria-pressed', st[k])); }
+  if (f) { stopPlay(); setFrame(+f.dataset.fr); }
+});
+function setFrame(i) {
+  frame = i; const s = $('#vid'), q = d.qa, b = document.querySelector(`[data-fr="${i}"]`);
+  s.querySelector('img').src = b.querySelector('img').src; $('#fno').textContent = `frame ${i}, ${sec(d.video.times[i])} s`;
+  document.querySelectorAll('[data-fr]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const p = b.parentElement; p.scrollLeft = b.offsetLeft - p.offsetLeft - p.clientWidth / 2 + b.clientWidth / 2;
+  overlay(s, d.entities.filter(e => e.video_masks[i]).map(e => [e, e.video_masks[i]]));
+  if (q.ref_modality === 'video' && q.question.includes(`in frame ${i} of`)) qbox(s);
+}
+let timer2 = null;
+function startPlay() { $('#play').textContent = 'Pause'; timer2 = setInterval(() => setFrame((frame + 1) % d.video.frames), 700); }
+function stopPlay() { clearInterval(timer2); timer2 = null; const b = $('#play'); if (b) b.textContent = 'Play'; }
+let ac = null;
+async function audioUI() {
+  const box = $('#aud'), au = $('#item audio'), T = d.audio.dur, id = d.id; let stop = null;
+  const loop = () => { box.querySelector('.head').style.left = Math.min(100, au.currentTime / T * 100) + '%'; if (stop != null && au.currentTime >= stop) { au.pause(); stop = null; } if (!au.paused) tick = requestAnimationFrame(loop); };
+  au.onplay = au.onseeked = loop;
+  box.onclick = e => { const g = e.target.closest('.seg'); if (g) { au.currentTime = +g.dataset.s; stop = +g.dataset.z; } else { const r = box.getBoundingClientRect(); au.currentTime = (e.clientX - r.left) / r.width * T; stop = null; } au.play(); };
+  try {
+    ac ||= new OfflineAudioContext(1, 1, 24000);
+    const a = (await ac.decodeAudioData(await (await fetch(au.src)).arrayBuffer())).getChannelData(0); if (!d || d.id !== id) return;
+    const cv = box.querySelector('canvas'), W = cv.width = cv.clientWidth * 2, H = cv.height = 112, g = cv.getContext('2d'), n = a.length / W; g.fillStyle = '#8492a6'; let pk = .01;
+    const v = Array.from({ length: W }, (_, x) => { let m = 0; for (let i = Math.floor(x * n); i < (x + 1) * n; i++) m = Math.max(m, Math.abs(a[i] || 0)); pk = Math.max(pk, m); return m; });
+    v.forEach((m, x) => { const y = Math.max(1, m / pk * H * .9); g.fillRect(x, (H - y) / 2, 1, y); });
+  } catch (e) { console.warn('waveform', e); }
+}
+$('#item').addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-e]'), id = t?.dataset.e;
+  document.querySelectorAll('#item [data-e]').forEach(x => {
+    const same = x.dataset.e === id;
+    if (x.classList.contains('m')) x.style.opacity = id == null || same || !x.parentElement.querySelector(`.m[data-e="${id}"]`) ? 1 : .12; else x.classList.toggle('on', same);
+  });
+});
+$('#item').addEventListener('mouseleave', () => document.querySelectorAll('#item [data-e]').forEach(x => { x.style.opacity = ''; x.classList.remove('on'); }));
+
+(async () => {
+  const id = decodeURIComponent(location.hash.slice(1)); let i = null;
+  if (id) i = (await get('/api/find?id=' + encodeURIComponent(id)).catch(() => ({}))).i;
+  query(i);
+})();
+addEventListener('resize', drawList);
+</script>
+</body>
+</html>

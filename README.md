@@ -18,7 +18,8 @@
 
 This is the third version of the MUIE data, greatly expanded in size, coverage and annotation.
 
-- **The full training set is out.** 50,000 training instances, released for the first time, next to 5,000 test instances.
+
+- **The full training set is out.** 50,000 training instances + 5,000 test instances (including refined and upgraded versions of the original 3,000).
 - **Every combination is covered.** v3 spans all tasks and all nine modality combinations of the earlier versions, and fills in the missing ones: NER, RE and EE are now available for each combination, 27 settings in total.
 - **Grounding everywhere.** More than 98,000 image masks, 260,000 video-frame masks and 108,000 speech segments.
 - **A question for every instance.** Each comes with a four-way question whose target is given only by its location, so a model has to look or listen before it can answer.
